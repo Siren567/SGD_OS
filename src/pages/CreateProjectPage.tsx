@@ -3,22 +3,40 @@ import { useNavigate } from 'react-router-dom';
 import {
   AppWindow,
   ArrowRight,
+  BadgeCheck,
+  BriefcaseBusiness,
+  Building,
+  Building2,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
   CircleCheck,
+  Diamond,
+  FileText,
   FileJson,
   FolderOpen,
   Globe,
+  HeartPulse,
   Info,
   LayoutDashboard,
+  LayoutPanelTop,
   LayoutTemplate,
+  Mail,
+  MapPin,
+  Phone,
+  Pizza,
   RefreshCw,
   Save,
+  Search,
   ShieldUser,
+  Shirt,
   ShoppingBag,
   Sparkles,
   Table2,
+  UtensilsCrossed,
+  User,
+  WandSparkles,
+  Wrench,
   X,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
@@ -27,6 +45,7 @@ import { COLOR_PALETTES, type BusinessType, type VisualStyle } from '@/types/pro
 
 const STORAGE_KEY = 'sgd-os-new-project-wizard';
 const SAVED_PALETTES_KEY = 'sgd-os-saved-color-palettes';
+const RECENT_BUSINESS_TYPES_KEY = 'sgd-os-recent-business-types';
 
 const STEPS = [
   'Client Info',
@@ -55,6 +74,122 @@ const BUSINESS_OPTIONS = [
   'Clinic',
   'Custom',
 ] as const;
+type BusinessOption = (typeof BUSINESS_OPTIONS)[number];
+
+const BUSINESS_META: Record<
+  BusinessOption,
+  {
+    description: string;
+    tag: 'Popular' | 'Recommended' | 'Fast Setup' | 'High Conversion';
+    icon: React.ComponentType<{ className?: string }>;
+    styleDirection: string;
+    features: string[];
+    complexity: 'Low' | 'Medium' | 'High';
+    palette: [string, string, string];
+    why: string;
+  }
+> = {
+  Restaurant: {
+    description: 'Menus, reservations and ordering flow',
+    tag: 'High Conversion',
+    icon: UtensilsCrossed,
+    styleDirection: 'Warm + Bold',
+    features: ['Digital menu', 'Delivery CTA', 'Fast checkout'],
+    complexity: 'Medium',
+    palette: ['#EF4444', '#F59E0B', '#1F2937'],
+    why: 'Great fit for showcasing dishes and turning visitors into orders quickly.',
+  },
+  Pizza: {
+    description: 'Quick order focused food funnel',
+    tag: 'Popular',
+    icon: Pizza,
+    styleDirection: 'Bold + Fast',
+    features: ['One-click order', 'Combo highlights', 'Geo delivery'],
+    complexity: 'Low',
+    palette: ['#F97316', '#DC2626', '#111827'],
+    why: 'Optimized for rapid intent and impulse purchases.',
+  },
+  'Beauty Studio': {
+    description: 'Elegant booking-focused customer journey',
+    tag: 'Recommended',
+    icon: Sparkles,
+    styleDirection: 'Elegant + Soft',
+    features: ['Service catalog', 'Booking slots', 'Before/after gallery'],
+    complexity: 'Medium',
+    palette: ['#F472B6', '#A78BFA', '#1F2937'],
+    why: 'Builds trust with polished visuals and frictionless booking.',
+  },
+  'Fashion Store': {
+    description: 'Visual commerce and catalog storytelling',
+    tag: 'High Conversion',
+    icon: Shirt,
+    styleDirection: 'Minimal + Editorial',
+    features: ['Collections', 'Size guide', 'Lookbook sections'],
+    complexity: 'Medium',
+    palette: ['#60A5FA', '#0F172A', '#E5E7EB'],
+    why: 'Balances brand aesthetics with conversion-oriented shopping.',
+  },
+  'Jewelry Store': {
+    description: 'Premium product showcase with trust cues',
+    tag: 'Recommended',
+    icon: Diamond,
+    styleDirection: 'Luxury + Dark',
+    features: ['High-end gallery', 'Material specs', 'Trust badges'],
+    complexity: 'Medium',
+    palette: ['#FBBF24', '#1E293B', '#F8FAFC'],
+    why: 'Elevates perceived value through refined visual details.',
+  },
+  'Service Business': {
+    description: 'Lead generation and service clarity',
+    tag: 'Fast Setup',
+    icon: Wrench,
+    styleDirection: 'Clean + Professional',
+    features: ['Service blocks', 'Contact funnel', 'Testimonial proof'],
+    complexity: 'Low',
+    palette: ['#38BDF8', '#1D4ED8', '#0F172A'],
+    why: 'Ideal for quickly converting traffic into qualified leads.',
+  },
+  Portfolio: {
+    description: 'Personal brand and project credibility',
+    tag: 'Popular',
+    icon: LayoutPanelTop,
+    styleDirection: 'Minimal + Creative',
+    features: ['Case studies', 'Process timeline', 'Social proof'],
+    complexity: 'Low',
+    palette: ['#22D3EE', '#6366F1', '#0F172A'],
+    why: 'Showcases expertise with clarity and narrative flow.',
+  },
+  'Real Estate': {
+    description: 'Listings, trust, and lead qualification',
+    tag: 'High Conversion',
+    icon: Building,
+    styleDirection: 'Modern + Premium',
+    features: ['Property cards', 'Lead forms', 'Neighborhood highlights'],
+    complexity: 'High',
+    palette: ['#3B82F6', '#0F172A', '#14B8A6'],
+    why: 'Built for filtering intent and driving high-value inquiries.',
+  },
+  Clinic: {
+    description: 'Professional care with clear patient actions',
+    tag: 'Recommended',
+    icon: HeartPulse,
+    styleDirection: 'Clean + Trustworthy',
+    features: ['Doctor profiles', 'Appointment booking', 'Insurance info'],
+    complexity: 'Medium',
+    palette: ['#22C55E', '#0EA5E9', '#0F172A'],
+    why: 'Improves patient trust while streamlining appointments.',
+  },
+  Custom: {
+    description: 'Tailored experience for niche needs',
+    tag: 'Fast Setup',
+    icon: WandSparkles,
+    styleDirection: 'Custom Strategy',
+    features: ['Flexible structure', 'Unique flows', 'Custom integrations'],
+    complexity: 'Medium',
+    palette: ['#A78BFA', '#3B82F6', '#0B1020'],
+    why: 'Best when your business model requires a unique digital approach.',
+  },
+};
 
 const PROJECT_TYPES = [
   'Landing Page',
@@ -316,6 +451,34 @@ export default function CreateProjectPage() {
     tags: '',
     notes: '',
   });
+  const [clientInfoTouched, setClientInfoTouched] = useState<Record<'businessName' | 'contactPerson' | 'phone' | 'email', boolean>>({
+    businessName: false,
+    contactPerson: false,
+    phone: false,
+    email: false,
+  });
+  const [clientInfoTriedContinue, setClientInfoTriedContinue] = useState(false);
+  const [businessSearch, setBusinessSearch] = useState('');
+  const [focusedBusinessIndex, setFocusedBusinessIndex] = useState(0);
+  const [recentBusinessTypes, setRecentBusinessTypes] = useState<BusinessOption[]>(() => {
+    const raw = localStorage.getItem(RECENT_BUSINESS_TYPES_KEY);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as string[];
+      return parsed.filter((item): item is BusinessOption => BUSINESS_OPTIONS.includes(item as BusinessOption)).slice(0, 4);
+    } catch {
+      return [];
+    }
+  });
+  const getFilteredBusinessOptions = () => {
+    const query = businessSearch.trim().toLowerCase();
+    if (!query) return BUSINESS_OPTIONS as readonly BusinessOption[];
+    return BUSINESS_OPTIONS.filter((option) => {
+      const meta = BUSINESS_META[option];
+      const text = `${option} ${meta.description} ${meta.features.join(' ')} ${meta.tag}`.toLowerCase();
+      return text.includes(query);
+    });
+  };
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -326,10 +489,19 @@ export default function CreateProjectPage() {
   }, [savedPalettes]);
 
   useEffect(() => {
+    localStorage.setItem(RECENT_BUSINESS_TYPES_KEY, JSON.stringify(recentBusinessTypes));
+  }, [recentBusinessTypes]);
+
+  useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 2200);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  useEffect(() => {
+    if (step !== 1) return;
+    setRecentBusinessTypes((prev) => [state.businessType, ...prev.filter((item) => item !== state.businessType)].slice(0, 4));
+  }, [state.businessType, step]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -337,13 +509,45 @@ export default function CreateProjectPage() {
       const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (step >= STEPS.length - 1) return;
-      if (!canNext()) return;
       e.preventDefault();
-      setStep((s) => Math.min(s + 1, STEPS.length - 1));
+      goNext();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  useEffect(() => {
+    if (step !== 1) return;
+    const onBusinessGridKey = (e: KeyboardEvent) => {
+      const options = getFilteredBusinessOptions();
+      if (options.length === 0) return;
+      if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Enter'].indexOf(e.key) === -1) return;
+      const cols = window.innerWidth >= 1280 ? 5 : window.innerWidth >= 768 ? 3 : 2;
+      if (e.key === 'Enter') {
+        const selected = options[focusedBusinessIndex];
+        if (!selected) return;
+        e.preventDefault();
+        update('businessType', selected);
+        return;
+      }
+      e.preventDefault();
+      setFocusedBusinessIndex((prev) => {
+        const last = options.length - 1;
+        if (e.key === 'ArrowRight') return Math.min(last, prev + 1);
+        if (e.key === 'ArrowLeft') return Math.max(0, prev - 1);
+        if (e.key === 'ArrowDown') return Math.min(last, prev + cols);
+        return Math.max(0, prev - cols);
+      });
+    };
+    window.addEventListener('keydown', onBusinessGridKey);
+    return () => window.removeEventListener('keydown', onBusinessGridKey);
+  }, [businessSearch, focusedBusinessIndex, step]);
+
+  useEffect(() => {
+    const options = getFilteredBusinessOptions();
+    if (focusedBusinessIndex <= options.length - 1) return;
+    setFocusedBusinessIndex(0);
+  }, [businessSearch, focusedBusinessIndex]);
 
   const selectedTemplate = TEMPLATE_OPTIONS.find((t) => t.id === state.selectedTemplateId) ?? TEMPLATE_OPTIONS[0];
   const selectedDirection = state.designDirection || 'Modern';
@@ -375,6 +579,34 @@ export default function CreateProjectPage() {
         return ['Modern'] as const;
     }
   }, [state.businessType]);
+  const filteredBusinessOptions = useMemo(() => {
+    const query = businessSearch.trim().toLowerCase();
+    if (!query) return BUSINESS_OPTIONS as readonly BusinessOption[];
+    return BUSINESS_OPTIONS.filter((option) => {
+      const meta = BUSINESS_META[option];
+      const text = `${option} ${meta.description} ${meta.features.join(' ')} ${meta.tag}`.toLowerCase();
+      return text.includes(query);
+    });
+  }, [businessSearch]);
+  const recommendedBusinessType = useMemo<BusinessOption | null>(() => {
+    const name = state.clientInfo.businessName.trim().toLowerCase();
+    if (!name) return null;
+    if (name.includes('pizza')) return 'Pizza';
+    if (name.includes('clinic') || name.includes('dental') || name.includes('med')) return 'Clinic';
+    if (name.includes('fashion') || name.includes('boutique')) return 'Fashion Store';
+    if (name.includes('jewel')) return 'Jewelry Store';
+    if (name.includes('real') || name.includes('estate')) return 'Real Estate';
+    if (name.includes('studio') || name.includes('beauty') || name.includes('salon')) return 'Beauty Studio';
+    if (name.includes('agency') || name.includes('service')) return 'Service Business';
+    return null;
+  }, [state.clientInfo.businessName]);
+  const selectedBusinessMeta = BUSINESS_META[state.businessType];
+  const confidencePercent = Math.min(
+    96,
+    54 +
+      (state.businessType === recommendedBusinessType ? 28 : 10) +
+      (selectedBusinessMeta.complexity === 'Low' ? 8 : selectedBusinessMeta.complexity === 'Medium' ? 5 : 2),
+  );
   const clientInfoErrors = useMemo(() => {
     const businessName = state.clientInfo.businessName.trim();
     const contactPerson = state.clientInfo.contactPerson.trim();
@@ -432,6 +664,19 @@ export default function CreateProjectPage() {
 
   const update = <K extends keyof WizardState>(key: K, value: WizardState[K]) => setState((prev) => ({ ...prev, [key]: value }));
   const toggleIn = (arr: string[], value: string) => (arr.includes(value) ? arr.filter((x) => x !== value) : [...arr, value]);
+  const shouldShowClientError = (field: keyof typeof clientInfoErrors) =>
+    Boolean(clientInfoErrors[field]) && (clientInfoTouched[field] || clientInfoTriedContinue);
+  const appendNoteChip = (chip: string) =>
+    setState((p) => {
+      const rows = p.clientInfo.notes
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const exists = rows.some((row) => row.toLowerCase() === chip.toLowerCase());
+      if (exists) return p;
+      const nextNotes = [...rows, chip].join('\n');
+      return { ...p, clientInfo: { ...p.clientInfo, notes: nextNotes } };
+    });
 
   const canNext = () => {
     if (step === 0) {
@@ -445,6 +690,13 @@ export default function CreateProjectPage() {
     if (step === 3) return Boolean(state.designDirection);
     if (step === 7) return state.pagesNeeded.length > 0;
     return true;
+  };
+
+  const goNext = () => {
+    if (step >= STEPS.length - 1) return;
+    if (step === 0) setClientInfoTriedContinue(true);
+    if (!canNext()) return;
+    setStep((s) => Math.min(s + 1, STEPS.length - 1));
   };
 
   const createFromBrief = (asDraft: boolean) => {
@@ -564,72 +816,105 @@ export default function CreateProjectPage() {
 
         <div className="card p-6 min-h-[460px]">
           {step === 0 && (
-            <div className="relative overflow-hidden rounded-2xl border border-white/12 bg-[linear-gradient(180deg,rgba(16,29,57,0.52),rgba(10,19,38,0.42))] backdrop-blur-md p-4 md:p-5 shadow-[0_30px_80px_-36px_rgba(0,0,0,0.75),0_0_0_1px_rgba(255,255,255,0.04)] animate-update-in">
-              <div className="pointer-events-none absolute -top-24 right-8 h-44 w-44 rounded-full bg-accent/15 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-24 left-10 h-40 w-40 rounded-full bg-violet-500/10 blur-3xl" />
+            <div className="relative overflow-hidden rounded-[22px] border border-[#23314a] bg-[#0c101c] backdrop-blur-xl p-4 md:p-6 shadow-[0_22px_52px_-34px_rgba(0,0,0,0.82)] animate-update-in">
               <div className="relative">
-                <h2 className="text-xl md:text-2xl font-semibold">Client Information</h2>
-                <p className="text-sm text-white/55 mt-1">Add the core business details to start building the project brief.</p>
+                <div className="mb-5 flex items-start justify-between gap-4 flex-wrap">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 h-10 w-10 rounded-xl border border-[#2b3a56] bg-[#131a2b] text-accent-soft inline-flex items-center justify-center">
+                      <BadgeCheck className="w-4.5 h-4.5" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl md:text-2xl font-semibold tracking-tight">Client Information</h2>
+                      <p className="text-sm text-white/55 mt-1">Capture the essentials so the brief stays accurate and implementation-ready.</p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.03] px-2.5 py-1 text-[11px] text-white/65">
+                    Step 1
+                  </span>
+                </div>
 
-                <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <div>
                     <p className="text-xs text-white/60 mb-1">Client / Business Name <span className="text-red-300">*</span></p>
-                    <input
-                      className="w-full h-11 px-3 rounded-xl border border-white/12 bg-white/[0.03] hover:border-white/22 text-sm outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
-                      value={state.clientInfo.businessName}
-                      placeholder="Pizza Crown"
-                      onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, businessName: e.target.value } }))}
-                    />
+                    <div className="group relative">
+                      <Building2 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35 group-focus-within:text-accent-soft transition" />
+                      <input
+                        className="w-full h-11 pl-10 pr-3 rounded-2xl border border-[#2d3a52] bg-[#0f1626] hover:border-[#3a4a66] text-sm placeholder:text-white/32 outline-none focus:border-[#516a95] focus:bg-[#121b2f] focus:ring-2 focus:ring-[#516a95]/18 transition-all duration-200"
+                        value={state.clientInfo.businessName}
+                        placeholder="Pizza Crown"
+                        onBlur={() => setClientInfoTouched((t) => ({ ...t, businessName: true }))}
+                        onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, businessName: e.target.value } }))}
+                      />
+                    </div>
                     {businessNameSuggestion && <p className="mt-1 text-[11px] text-accent-soft">{businessNameSuggestion}</p>}
-                    {clientInfoErrors.businessName && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.businessName}</p>}
+                    {shouldShowClientError('businessName') && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.businessName}</p>}
                   </div>
                   <div>
                     <p className="text-xs text-white/60 mb-1">Contact Person <span className="text-red-300">*</span></p>
-                    <input
-                      className="w-full h-11 px-3 rounded-xl border border-white/12 bg-white/[0.03] hover:border-white/22 text-sm outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
-                      value={state.clientInfo.contactPerson}
-                      placeholder="Gal Zohar"
-                      onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, contactPerson: e.target.value } }))}
-                    />
-                    {clientInfoErrors.contactPerson && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.contactPerson}</p>}
+                    <div className="group relative">
+                      <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35 group-focus-within:text-accent-soft transition" />
+                      <input
+                        className="w-full h-11 pl-10 pr-3 rounded-2xl border border-[#2d3a52] bg-[#0f1626] hover:border-[#3a4a66] text-sm placeholder:text-white/32 outline-none focus:border-[#516a95] focus:bg-[#121b2f] focus:ring-2 focus:ring-[#516a95]/18 transition-all duration-200"
+                        value={state.clientInfo.contactPerson}
+                        placeholder="Gal Zohar"
+                        onBlur={() => setClientInfoTouched((t) => ({ ...t, contactPerson: true }))}
+                        onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, contactPerson: e.target.value } }))}
+                      />
+                    </div>
+                    {shouldShowClientError('contactPerson') && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.contactPerson}</p>}
                   </div>
                   <div>
                     <p className="text-xs text-white/60 mb-1">Phone</p>
-                    <input
-                      className="w-full h-11 px-3 rounded-xl border border-white/12 bg-white/[0.03] hover:border-white/22 text-sm outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
-                      value={state.clientInfo.phone}
-                      placeholder="054-123-4567"
-                      onChange={(e) =>
-                        setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, phone: formatIsraeliPhone(e.target.value) } }))
-                      }
-                    />
-                    {clientInfoErrors.phone && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.phone}</p>}
+                    <div className="group relative">
+                      <Phone className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35 group-focus-within:text-accent-soft transition" />
+                      <input
+                        className="w-full h-11 pl-10 pr-3 rounded-2xl border border-[#2d3a52] bg-[#0f1626] hover:border-[#3a4a66] text-sm placeholder:text-white/32 outline-none focus:border-[#516a95] focus:bg-[#121b2f] focus:ring-2 focus:ring-[#516a95]/18 transition-all duration-200"
+                        value={state.clientInfo.phone}
+                        placeholder="054-123-4567"
+                        onBlur={() => setClientInfoTouched((t) => ({ ...t, phone: true }))}
+                        onChange={(e) =>
+                          setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, phone: formatIsraeliPhone(e.target.value) } }))
+                        }
+                      />
+                    </div>
+                    {shouldShowClientError('phone') && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.phone}</p>}
                   </div>
                   <div>
                     <p className="text-xs text-white/60 mb-1">Email</p>
-                    <input
-                      className="w-full h-11 px-3 rounded-xl border border-white/12 bg-white/[0.03] hover:border-white/22 text-sm outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
-                      value={state.clientInfo.email}
-                      placeholder="hello@brand.com"
-                      onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, email: e.target.value } }))}
-                    />
-                    {clientInfoErrors.email && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.email}</p>}
+                    <div className="group relative">
+                      <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35 group-focus-within:text-accent-soft transition" />
+                      <input
+                        className="w-full h-11 pl-10 pr-3 rounded-2xl border border-[#2d3a52] bg-[#0f1626] hover:border-[#3a4a66] text-sm placeholder:text-white/32 outline-none focus:border-[#516a95] focus:bg-[#121b2f] focus:ring-2 focus:ring-[#516a95]/18 transition-all duration-200"
+                        value={state.clientInfo.email}
+                        placeholder="hello@brand.com"
+                        onBlur={() => setClientInfoTouched((t) => ({ ...t, email: true }))}
+                        onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, email: e.target.value } }))}
+                      />
+                    </div>
+                    {shouldShowClientError('email') && <p className="mt-1 text-[11px] text-rose-300">{clientInfoErrors.email}</p>}
                   </div>
                   <div className="md:col-span-2">
                     <p className="text-xs text-white/60 mb-1">City / Area</p>
-                    <input
-                      className="w-full h-11 px-3 rounded-xl border border-white/12 bg-white/[0.03] hover:border-white/22 text-sm outline-none focus:border-accent/50 focus:ring-2 focus:ring-accent/20 transition"
-                      value={state.clientInfo.city}
-                      placeholder="Haifa"
-                      onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, city: e.target.value } }))}
-                    />
-                    <div className="mt-2 inline-flex flex-wrap gap-1.5">
+                    <div className="group relative">
+                      <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35 group-focus-within:text-accent-soft transition" />
+                      <input
+                        className="w-full h-11 pl-10 pr-3 rounded-2xl border border-[#2d3a52] bg-[#0f1626] hover:border-[#3a4a66] text-sm placeholder:text-white/32 outline-none focus:border-[#516a95] focus:bg-[#121b2f] focus:ring-2 focus:ring-[#516a95]/18 transition-all duration-200"
+                        value={state.clientInfo.city}
+                        placeholder="Haifa"
+                        onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, city: e.target.value } }))}
+                      />
+                    </div>
+                    <div className="mt-2.5 inline-flex flex-wrap gap-2">
                       {CITY_SUGGESTIONS.map((city) => (
                         <button
                           key={city}
                           type="button"
                           onClick={() => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, city } }))}
-                          className="h-6 px-2 rounded-md border border-white/12 bg-white/[0.03] text-[11px] text-white/65 hover:text-white hover:border-accent/35 transition"
+                          className={`h-7 px-3 rounded-full border text-[11px] transition ${
+                            state.clientInfo.city.trim().toLowerCase() === city.toLowerCase()
+                              ? 'border-[#516a95] bg-[#17233a] text-[#b9cbef]'
+                              : 'border-[#2d3a52] bg-[#10192c] text-white/70 hover:text-white hover:border-[#3a4a66] hover:bg-[#131f34]'
+                          }`}
                         >
                           {city}
                         </button>
@@ -638,28 +923,26 @@ export default function CreateProjectPage() {
                   </div>
                   <div className="md:col-span-2">
                     <p className="text-xs text-white/60 mb-1">Notes</p>
-                    <div className="rounded-xl border border-white/12 bg-white/[0.03] p-2.5">
+                    <div className="rounded-2xl border border-[#2a3852] bg-[#0f1627] p-3">
+                      <div className="mb-2 inline-flex items-center gap-1.5 text-[11px] text-white/48">
+                        <FileText className="w-3.5 h-3.5" />
+                        Notes and quick requirements
+                      </div>
                       <textarea
-                        className="w-full min-h-[120px] p-2.5 rounded-lg border border-transparent bg-transparent text-sm outline-none focus:border-accent/45 resize-none transition"
+                        className="w-full min-h-[120px] p-2.5 rounded-xl border border-[#26344c] bg-[#101a2d] text-sm placeholder:text-white/32 outline-none focus:border-[#516a95] focus:bg-[#132036] resize-none transition"
                         value={state.clientInfo.notes}
                         placeholder="Goals, special requests, inspiration, deadlines..."
                         onChange={(e) => setState((p) => ({ ...p, clientInfo: { ...p.clientInfo, notes: e.target.value } }))}
                       />
-                      <div className="mt-2 inline-flex flex-wrap gap-1.5">
+                      <div className="mt-2.5 inline-flex flex-wrap gap-2">
                         {NOTES_HELPERS.map((chip) => (
                           <button
                             key={chip}
                             type="button"
-                            onClick={() =>
-                              setState((p) => {
-                                const next = p.clientInfo.notes.trim();
-                                const withChip = next.includes(chip) ? next : `${next}${next ? '\n' : ''}${chip}`;
-                                return { ...p, clientInfo: { ...p.clientInfo, notes: withChip } };
-                              })
-                            }
-                            className="h-6 px-2 rounded-md border border-white/12 bg-white/[0.03] text-[11px] text-white/65 hover:text-white hover:border-accent/35 transition"
+                            onClick={() => appendNoteChip(chip)}
+                            className="h-7 px-3 rounded-full border border-[#2d3a52] bg-[#10192c] text-[11px] text-white/70 hover:text-white hover:border-[#3a4a66] hover:bg-[#131f34] transition"
                           >
-                            {chip}
+                            + {chip}
                           </button>
                         ))}
                       </div>
@@ -671,25 +954,163 @@ export default function CreateProjectPage() {
           )}
 
           {step === 1 && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-                {BUSINESS_OPTIONS.map((option) => (
-                  <button key={option} onClick={() => update('businessType', option)} className={`p-4 rounded-xl border text-left transition ${state.businessType === option ? 'border-accent bg-accent/10' : 'border-white/12 bg-white/[0.02] hover:border-white/25'}`}>
-                    <p className="text-sm font-medium">{option}</p>
-                  </button>
-                ))}
-              </div>
-              {state.businessType === 'Custom' && (
-                <div className="rounded-xl border border-accent/35 bg-accent/10 p-4 fade-up">
-                  <p className="text-xs text-accent-soft mb-1">Custom business type</p>
-                  <input
-                    className="w-full h-11 px-3 rounded-xl border border-white/12 bg-white/[0.03] text-sm outline-none focus:border-accent/45"
-                    placeholder="Type custom business type..."
-                    value={state.customBusinessType}
-                    onChange={(e) => update('customBusinessType', e.target.value)}
-                  />
+            <div className="relative overflow-hidden rounded-[26px] border border-white/10 bg-[linear-gradient(165deg,rgba(13,21,42,0.92),rgba(8,13,28,0.9))] p-4 md:p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_40px_100px_-45px_rgba(0,0,0,0.9)]">
+              <div className="pointer-events-none absolute inset-0 rounded-[26px] p-[1px] [background:linear-gradient(135deg,rgba(118,164,255,0.36),rgba(255,255,255,0.08),rgba(167,139,250,0.2))] [mask:linear-gradient(#fff_0_0)_content-box,linear-gradient(#fff_0_0)] [mask-composite:xor] [-webkit-mask-composite:xor]" />
+              <div className="pointer-events-none absolute -top-20 left-16 h-44 w-44 rounded-full bg-accent/16 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-20 right-16 h-48 w-48 rounded-full bg-violet-500/12 blur-3xl" />
+
+              <div className="relative">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 h-11 w-11 rounded-2xl border border-accent/35 bg-accent/14 text-accent-soft inline-flex items-center justify-center shadow-[0_14px_30px_-22px_rgba(79,140,255,0.9)]">
+                      <BriefcaseBusiness className="w-5 h-5" />
+                    </span>
+                    <div>
+                      <h2 className="text-2xl md:text-[30px] leading-tight font-semibold tracking-tight">Business Type</h2>
+                      <p className="text-sm text-white/55 mt-1">Select the startup identity to drive design direction, feature set and conversion strategy.</p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.03] px-3 py-1 text-[11px] text-white/70">
+                    Step 2 of 6
+                  </span>
                 </div>
-              )}
+
+                <div className="mt-4 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-full bg-[linear-gradient(90deg,rgba(86,145,255,0.95),rgba(167,139,250,0.95))] transition-all duration-500" style={{ width: `${confidencePercent}%` }} />
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 xl:grid-cols-[8fr_4fr] gap-4">
+                  <div>
+                    <div className="mb-3 flex items-center gap-2 flex-wrap">
+                      <div className="relative flex-1 min-w-[220px]">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35" />
+                        <input
+                          value={businessSearch}
+                          onChange={(e) => setBusinessSearch(e.target.value)}
+                          placeholder="Search business type..."
+                          className="w-full h-10 pl-9 pr-3 rounded-xl border border-white/12 bg-white/[0.03] text-sm placeholder:text-white/35 outline-none focus:border-accent/45 focus:ring-2 focus:ring-accent/20 transition"
+                        />
+                      </div>
+                      {recommendedBusinessType && (
+                        <button
+                          type="button"
+                          onClick={() => update('businessType', recommendedBusinessType)}
+                          className="h-10 px-3 rounded-xl border border-accent/35 bg-accent/12 text-[11px] text-accent-soft hover:bg-accent/18 transition"
+                        >
+                          Auto Recommendation: {recommendedBusinessType}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mb-3 inline-flex flex-wrap gap-2">
+                      <span className="h-7 px-2.5 rounded-full border border-white/12 bg-white/[0.03] text-[11px] text-white/55 inline-flex items-center">Popular</span>
+                      {recentBusinessTypes.length > 0 &&
+                        recentBusinessTypes.map((option) => (
+                          <button
+                            key={`recent-${option}`}
+                            type="button"
+                            onClick={() => update('businessType', option)}
+                            className="h-7 px-3 rounded-full border border-white/14 bg-white/[0.03] text-[11px] text-white/70 hover:text-white hover:border-white/28 transition"
+                          >
+                            {option}
+                          </button>
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+                      {filteredBusinessOptions.map((option, idx) => {
+                        const meta = BUSINESS_META[option];
+                        const Icon = meta.icon;
+                        const active = state.businessType === option;
+                        const suggested = recommendedBusinessType === option && !active;
+                        const focused = focusedBusinessIndex === idx;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onMouseEnter={() => setFocusedBusinessIndex(idx)}
+                            onClick={() => update('businessType', option)}
+                            className={`group relative min-h-[150px] rounded-2xl border p-4 text-left transition-all duration-300 fade-up ${
+                              active
+                                ? 'scale-[1.02] border-accent/55 bg-[linear-gradient(160deg,rgba(76,135,255,0.2),rgba(124,186,255,0.08))] shadow-[0_0_0_1px_rgba(122,176,255,0.38),0_20px_44px_-24px_rgba(62,124,255,0.85)]'
+                                : suggested
+                                  ? 'border-violet-300/30 bg-violet-400/10'
+                                  : 'border-white/12 bg-white/[0.02] hover:-translate-y-1 hover:border-white/28 hover:bg-white/[0.045] hover:shadow-[0_18px_34px_-24px_rgba(80,140,255,0.55)]'
+                            } ${focused ? 'ring-2 ring-accent/20' : ''}`}
+                            style={{ animationDelay: `${idx * 45}ms` }}
+                          >
+                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] mb-3 ${
+                              active ? 'border-accent/40 bg-accent/20 text-accent-soft' : 'border-white/14 bg-white/[0.03] text-white/55'
+                            }`}>
+                              {meta.tag}
+                            </span>
+                            <div className="flex items-start justify-between gap-2">
+                              <span className={`h-9 w-9 rounded-xl border inline-flex items-center justify-center transition ${
+                                active ? 'border-accent/45 bg-accent/20 text-accent-soft' : 'border-white/14 bg-white/[0.03] text-white/75'
+                              }`}>
+                                <Icon className="w-4.5 h-4.5" />
+                              </span>
+                              <span className={`w-6 h-6 rounded-full border inline-flex items-center justify-center transition-all duration-300 ${
+                                active ? 'border-accent/60 bg-accent/22 text-accent-soft scale-100' : 'border-white/20 text-transparent scale-90'
+                              }`}>
+                                <CircleCheck className="w-3.5 h-3.5" />
+                              </span>
+                            </div>
+                            <p className="mt-3 text-[15px] font-semibold">{option}</p>
+                            <p className="text-xs text-white/55 mt-1">{meta.description}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="xl:sticky xl:top-4 self-start rounded-2xl border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.02))] p-4 animate-update-in">
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-white/45 mb-2">Smart Recommendation</p>
+                    <p className="text-xl font-semibold">{state.businessType}</p>
+                    <p className="text-xs text-white/55 mt-1">{selectedBusinessMeta.why}</p>
+
+                    <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+                      <p className="text-[11px] text-white/45">Suggested style direction</p>
+                      <p className="text-sm font-medium">{selectedBusinessMeta.styleDirection}</p>
+                      <p className="text-[11px] text-white/45 mt-1">Suggested features</p>
+                      <p className="text-xs text-white/75">{selectedBusinessMeta.features.join(' • ')}</p>
+                      <p className="text-[11px] text-white/45 mt-1">Estimated build complexity</p>
+                      <p className="text-xs text-white/75">{selectedBusinessMeta.complexity}</p>
+                    </div>
+
+                    <div className="mt-3">
+                      <p className="text-[11px] text-white/45 mb-1.5">Suggested color palette</p>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {selectedBusinessMeta.palette.map((color) => (
+                          <span key={`${state.businessType}-${color}`} className="h-8 rounded-lg border border-white/12" style={{ backgroundColor: color }} />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-[11px] text-white/55 mb-1">
+                        <span>Confidence</span>
+                        <span>{confidencePercent}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div className="h-full bg-[linear-gradient(90deg,rgba(86,145,255,0.95),rgba(167,139,250,0.95))] transition-all duration-500" style={{ width: `${confidencePercent}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {state.businessType === 'Custom' && (
+                  <div className="mt-4 rounded-2xl border border-accent/35 bg-accent/10 p-4 fade-up">
+                    <p className="text-xs text-accent-soft mb-1">Custom business type</p>
+                    <input
+                      className="w-full h-11 px-3 rounded-2xl border border-white/12 bg-white/[0.03] text-sm placeholder:text-white/35 outline-none focus:border-accent/45 focus:ring-2 focus:ring-accent/20 transition"
+                      placeholder="Type custom business type..."
+                      value={state.customBusinessType}
+                      onChange={(e) => update('customBusinessType', e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -1141,7 +1562,7 @@ export default function CreateProjectPage() {
                 </>
               )}
               {step < STEPS.length - 1 && (
-                <button className="h-10 px-4 rounded-xl border border-accent/45 bg-accent/20 text-accent-soft hover:bg-accent/28 hover:border-accent/65 transition inline-flex items-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed" onClick={() => setStep((s) => s + 1)} disabled={!canNext()}>
+                <button className="h-10 px-4 rounded-xl border border-accent/45 bg-accent/20 text-accent-soft hover:bg-accent/28 hover:border-accent/65 transition inline-flex items-center gap-2" onClick={goNext}>
                   Continue
                   <ArrowRight className="w-4 h-4" />
                 </button>

@@ -12,26 +12,30 @@ export default function UpdateNotifier() {
   const runtimeLabel = import.meta.env.DEV ? 'DEV' : 'APP';
   const supportsLiveTracking = Boolean(import.meta.hot);
   const initialVisibilityMode =
-    (supportsLiveTracking &&
-      typeof window !== 'undefined' &&
+    (typeof window !== 'undefined' &&
       localStorage.getItem(VISIBILITY_MODE_KEY) === 'always')
       ? 'always'
       : 'auto';
   const initialCount =
     import.meta.hot ? ((import.meta.hot.data as HmrUpdateData).pendingUpdateCount ?? 0) : 0;
   const [visibilityMode, setVisibilityMode] = useState<'auto' | 'always'>(initialVisibilityMode);
-  const [available, setAvailable] = useState(initialCount > 0 || initialVisibilityMode === 'always');
+  const [available, setAvailable] = useState(
+    !supportsLiveTracking || initialCount > 0 || initialVisibilityMode === 'always',
+  );
   const [reloading, setReloading] = useState(false);
   const [count, setCount] = useState(initialCount);
 
   useEffect(() => {
-    if (visibilityMode === 'always') {
+    if (!supportsLiveTracking) {
+      // Keep the relaunch control visible in packaged builds.
+      setAvailable(true);
+    } else if (visibilityMode === 'always') {
       setAvailable(true);
     } else {
       setAvailable(count > 0);
     }
-    if (supportsLiveTracking) localStorage.setItem(VISIBILITY_MODE_KEY, visibilityMode);
-  }, [visibilityMode, count]);
+    if (typeof window !== 'undefined') localStorage.setItem(VISIBILITY_MODE_KEY, visibilityMode);
+  }, [visibilityMode, count, supportsLiveTracking]);
 
   useEffect(() => {
     if (!import.meta.hot) return;
@@ -58,6 +62,7 @@ export default function UpdateNotifier() {
       (import.meta.hot.data as HmrUpdateData).pendingUpdateCount = 0;
     }
     void (async () => {
+      let didTriggerRelaunch = false;
       try {
         // In Vite dev, force a full invalidation reload through HMR.
         if (import.meta.hot) {
@@ -66,12 +71,23 @@ export default function UpdateNotifier() {
         }
         // In packaged Tauri app, relaunch the full app instance.
         if (isTauri()) {
-          const { relaunch } = await import('@tauri-apps/plugin-process');
-          await relaunch();
-          return;
+          try {
+            const { relaunch } = await import('@tauri-apps/plugin-process');
+            await relaunch();
+            didTriggerRelaunch = true;
+            return;
+          } catch {
+            // Fallback: call the process plugin command directly.
+            const { invoke } = await import('@tauri-apps/api/core');
+            await invoke('plugin:process|restart');
+            didTriggerRelaunch = true;
+            return;
+          }
         }
-      } catch {
-        // Fall back to a browser-level reload if relaunch fails.
+      } catch (error) {
+        console.error('[UpdateNotifier] relaunch failed, falling back to reload', error);
+      } finally {
+        if (didTriggerRelaunch) return;
       }
       setTimeout(() => window.location.reload(), 140);
       setTimeout(() => {
@@ -89,7 +105,7 @@ export default function UpdateNotifier() {
       : count === 1
         ? '1 new change'
         : `${count} new changes`
-    : 'live tracking in DEV';
+    : 'manual relaunch';
   const modeLabel = visibilityMode === 'always' ? 'Always' : 'Auto';
   const toggleVisibilityMode = () =>
     supportsLiveTracking && setVisibilityMode((m) => (m === 'auto' ? 'always' : 'auto'));
